@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Flat Inspection</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f3f4f6; color: #111; min-height: 100vh; }
+  
+  /* Header */
+  .header { background: #1e40af; color: white; padding: 16px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+  .header h1 { font-size: 18px; font-weight: 600; flex: 1; }
+  .btn { background: white; color: #1e40af; border: none; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-secondary { background: transparent; color: white; border: 1px solid rgba(255,255,255,0.5); }
+  .btn-danger { background: #ef4444; color: white; }
+  .btn-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; background: rgba(255,255,255,0.2); }
+
+  /* Cards */
+  .card { background: white; border-radius: 12px; margin: 12px 16px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+  /* Screens */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* List */
+  .inspection-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
+  .inspection-item:last-child { border-bottom: none; }
+  .inspection-item h3 { font-size: 15px; font-weight: 500; }
+  .inspection-item .meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
+  .inspection-item .count { font-size: 12px; color: #6b7280; }
+  .photo-count-badge { background: #e5e7eb; color: #374151; font-size: 12px; padding: 4px 8px; border-radius: 12px; }
+  .inspection-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .inspection-actions button { font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #d1d5db; background: white; cursor: pointer; }
+  .inspection-actions .delete-btn { color: #ef4444; border-color: #fecaca; }
+
+  /* Form */
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 500; color: #374151; margin-bottom: 4px; }
+  .form-group input, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
+  .form-group textarea { min-height: 60px; resize: vertical; font-family: inherit; }
+
+  /* Photo grid */
+  .photo-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 12px 0; }
+  .photo-card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); position: relative; }
+  .photo-card img { width: 100%; height: 220px; object-fit: cover; display: block; }
+  .photo-card .photo-num { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: white; font-size: 12px; padding: 3px 8px; border-radius: 6px; font-weight: 600; }
+  .photo-card .photo-comment { padding: 10px 12px; }
+  .photo-card .photo-comment textarea { width: 100%; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; font-size: 14px; min-height: 50px; resize: vertical; font-family: inherit; }
+  .photo-card .photo-actions { display: flex; gap: 6px; padding: 8px 12px 12px; }
+  .photo-card .photo-actions button { flex: 1; padding: 6px; font-size: 12px; border-radius: 6px; border: none; cursor: pointer; font-weight: 500; }
+  .photo-card .del-btn { background: #fef2f2; color: #dc2626; }
+  .photo-card .move-btn { background: #f3f4f6; color: #374151; }
+
+  /* Add photo */
+  .add-photo-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 24px; border: 2px dashed #d1d5db; border-radius: 12px; cursor: pointer; color: #6b7280; font-size: 15px; font-weight: 500; margin-bottom: 12px; background: white; }
+  .add-photo-btn:active { background: #f9fafb; }
+
+  /* Inspection detail header */
+  .inspect-header { padding: 16px; background: white; margin: 12px 16px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .inspect-header h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .inspect-header .date { font-size: 13px; color: #6b7280; }
+  .inspect-header .stats { display: flex; gap: 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
+  .inspect-header .stats span { font-size: 13px; color: #6b7280; }
+
+  /* New inspection button */
+  .fab { position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%; background: #1e40af; color: white; font-size: 28px; border: none; box-shadow: 0 4px 12px rgba(30,64,175,0.4); cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .fab:active { transform: scale(0.95); }
+
+  /* Modal */
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: white; border-radius: 16px; padding: 24px; width: 100%; max-width: 400px; }
+  .modal h2 { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .modal-actions button { flex: 1; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; }
+  .modal-actions .cancel { background: #f3f4f6; color: #374151; }
+  .modal-actions .save { background: #1e40af; color: white; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 48px 20px; color: #9ca3af; }
+  .empty .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty h3 { font-size: 16px; color: #6b7280; margin-bottom: 6px; }
+
+  /* Preview photo */
+  .preview-img { width: 100%; max-height: 300px; object-fit: contain; background: #000; border-radius: 8px; margin-bottom: 12px; }
+
+  /* Hidden file input */
+  #photoInput { display: none; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: #1f2937; color: white; padding: 10px 20px; border-radius: 8px; font-size: 14px; z-index: 300; display: none; }
+  .toast.show { display: block; }
+
+  /* View photo fullscreen */
+  .fullscreen-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 250; align-items: center; justify-content: center; padding: 0; }
+  .fullscreen-overlay.active { display: flex; }
+  .fullscreen-overlay img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .fullscreen-overlay .close-fs { position: fixed; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.2); color: white; border: none; font-size: 24px; cursor: pointer; }
+
+  /* Export */
+  .export-btn { background: #059669; color: white; border: none; padding: 12px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 12px; }
+  .export-btn:active { background: #047857; }
+
+  /* Empty detail state */
+  .no-photos { text-align: center; padding: 32px; color: #9ca3af; font-size: 14px; }
+  .no-photos .icon { font-size: 36px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header" id="mainHeader">
+  <h1>🏠 Flat Inspections</h1>
+  <button class="btn btn-secondary" id="exportAllBtn" style="display:none" onclick="exportAllInspections()">Export All</button>
+</div>
+
+<div class="header" id="detailHeader" style="display:none">
+  <button class="btn-icon" onclick="showScreen('list')">←</button>
+  <h1 id="detailTitle">Inspection</h1>
+  <button class="btn btn-secondary" onclick="exportInspection()">Export</button>
+</div>
+
+<!-- Screen: List -->
+<div class="screen active" id="screen-list">
+  <div id="inspectionList"></div>
+  <button class="fab" onclick="showNewModal()">+</button>
+</div>
+
+<!-- Screen: Detail -->
+<div class="screen" id="screen-detail">
+  <div id="inspectionDetail"></div>
+</div>
+
+<!-- New Inspection Modal -->
+<div class="modal-overlay" id="newModal">
+  <div class="modal">
+    <h2>New Inspection</h2>
+    <div class="form-group">
+      <label>Property Name</label>
+      <input id="newPropName" placeholder="e.g. 15 Beach Road" />
+    </div>
+    <div class="form-group">
+      <label>Tenant Name (optional)</label>
+      <input id="newTenant" placeholder="e.g. John Doe" />
+    </div>
+    <div class="modal-actions">
+      <button class="cancel" onclick="closeModal('newModal')">Cancel</button>
+      <button class="save" onclick="createInspection()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="photoInput" accept="image/*" capture="environment" />
+
+<!-- Fullscreen image overlay -->
+<div class="fullscreen-overlay" id="fullscreenOverlay" onclick="closeFullscreen()">
+  <button class="close-fs">✕</button>
+  <img id="fullscreenImg" src="" alt="Full view" />
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== IndexedDB Setup =====
+const DB_NAME = 'FlatInspectionsDB';
+const DB_VERSION = 1;
+let db;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('inspections')) {
+        const store = d.createObjectStore('inspections', { keyPath: 'id' });
+        store.createIndex('created', 'created', { unique: false });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+// ===== Data Functions =====
+function saveInspection(inspection) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('inspections', 'readwrite');
+    tx.objectStore('inspections').put(inspection);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function getAllInspections() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('inspections', 'readonly');
+    const req = tx.objectStore('inspections').getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function getInspection(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('inspections', 'readonly');
+    const req = tx.objectStore('inspections').get(id);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function deleteInspection(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('inspections', 'readwrite');
+    tx.objectStore('inspections').delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+// ===== Generate ID =====
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+// ===== DateTime =====
+function now() { return new Date().toISOString(); }
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ===== Screen Navigation =====
+function showScreen(screen) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(`screen-${screen}`).classList.add('active');
+  document.getElementById('mainHeader').style.display = screen === 'list' ? 'flex' : 'none';
+  document.getElementById('detailHeader').style.display = screen === 'detail' ? 'flex' : 'none';
+  if (screen === 'list') renderList();
+}
+
+// ===== Modal =====
+function showNewModal() {
+  document.getElementById('newPropName').value = '';
+  document.getElementById('newTenant').value = '';
+  document.getElementById('newModal').classList.add('active');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+// ===== Create Inspection =====
+async function createInspection() {
+  const prop = document.getElementById('newPropName').value.trim();
+  if (!prop) { showToast('Please enter a property name'); return; }
+  const tenant = document.getElementById('newTenant').value.trim();
+  const insp = {
+    id: genId(),
+    property: prop,
+    tenant: tenant || '',
+    created: now(),
+    photos: []
+  };
+  await saveInspection(insp);
+  closeModal('newModal');
+  showToast('Inspection created!');
+  renderList();
+}
+
+// ===== Render List =====
+async function renderList() {
+  const list = document.getElementById('inspectionList');
+  const inspections = await getAllInspections();
+  inspections.sort((a, b) => new Date(b.created) - new Date(a.created));
+  
+  document.getElementById('exportAllBtn').style.display = inspections.length > 1 ? 'inline' : 'none';
+  
+  if (inspections.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="icon">📋</div><h3>No inspections yet</h3><p>Tap + to create your first one</p></div>`;
+    return;
+  }
+  
+  list.innerHTML = inspections.map(i => `
+    <div class="card">
+      <div class="inspection-item" onclick="openInspection('${i.id}')">
+        <div>
+          <h3>${escHtml(i.property)}</h3>
+          <div class="meta">${i.tenant ? escHtml(i.tenant) + ' · ' : ''}${fmtDate(i.created)}</div>
+        </div>
+        <span class="photo-count-badge">${i.photos.length} 📸</span>
+      </div>
+      <div class="inspection-actions">
+        <button onclick="event.stopPropagation(); openInspection('${i.id}')">Open</button>
+        <button class="delete-btn" onclick="event.stopPropagation(); confirmDelete('${i.id}')">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ===== Confirm Delete =====
+function confirmDelete(id) {
+  if (confirm('Delete this inspection permanently?')) {
+    deleteInspection(id).then(() => { showToast('Deleted'); renderList(); });
+  }
+}
+
+// ===== Open Inspection =====
+let currentInspectionId = null;
+let currentInspection = null;
+
+async function openInspection(id) {
+  currentInspectionId = id;
+  currentInspection = await getInspection(id);
+  showScreen('detail');
+  renderDetail();
+}
+
+// ===== Render Detail =====
+function renderDetail() {
+  if (!currentInspection) return;
+  const div = document.getElementById('inspectionDetail');
+  document.getElementById('detailTitle').textContent = currentInspection.property;
+  
+  const photos = currentInspection.photos || [];
+  
+  div.innerHTML = `
+    <div class="inspect-header">
+      <h2>${escHtml(currentInspection.property)}</h2>
+      <div class="date">${currentInspection.tenant ? escHtml(currentInspection.tenant) + ' · ' : ''}${fmtDate(currentInspection.created)}</div>
+      <div class="stats">
+        <span>📸 ${photos.length} photos</span>
+        <span>✏️ ${photos.filter(p => p.comment.trim()).length} with comments</span>
+      </div>
+    </div>
+    
+    <div style="padding: 0 16px;">
+      <div class="add-photo-btn" onclick="takePhoto()">
+        <span style="font-size:24px">📷</span> Take a Photo
+      </div>
+    </div>
+    
+    <div class="photo-grid" id="photoGrid">
+      ${photos.length === 0 ? `<div class="card no-photos"><div class="icon">📷</div><p>No photos yet. Tap "Take a Photo" to start.</p></div>` : ''}
+      ${photos.map((p, i) => `
+        <div class="photo-card" data-idx="${i}">
+          <img src="${p.dataUrl}" alt="Photo ${i+1}" onclick="viewFullscreen('${p.dataUrl}')" />
+          <div class="photo-num">${i+1}</div>
+          <div class="photo-comment">
+            <textarea placeholder="Add a comment..." oninput="updateComment(${i}, this.value)">${escHtml(p.comment || '')}</textarea>
+          </div>
+          <div class="photo-actions">
+            ${i > 0 ? `<button class="move-btn" onclick="movePhoto(${i}, -1)">↑ Move Up</button>` : '<div></div>'}
+            ${i < photos.length - 1 ? `<button class="move-btn" onclick="movePhoto(${i}, 1)">↓ Move Down</button>` : '<div></div>'}
+            <button class="del-btn" onclick="deletePhoto(${i})">✕ Delete</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    
+    <div style="padding: 0 16px 80px;">
+      <button class="export-btn" onclick="exportInspection()">📄 Export Report</button>
+    </div>
+  `;
+}
+
+// ===== Take Photo =====
+function takePhoto() {
+  const input = document.getElementById('photoInput');
+  input.click();
+}
+
+document.getElementById('photoInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const dataUrl = await readFileAsDataURL(file);
+  
+  currentInspection.photos.push({
+    id: genId(),
+    dataUrl: dataUrl,
+    comment: ''
+  });
+  
+  await saveInspection(currentInspection);
+  renderDetail();
+  showToast('Photo added!');
+  e.target.value = '';
+});
+
+function readFileAsDataURL(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+// ===== Update Comment =====
+async function updateComment(idx, value) {
+  if (!currentInspection) return;
+  currentInspection.photos[idx].comment = value;
+  // Debounce save
+  clearTimeout(window._commentTimer);
+  window._commentTimer = setTimeout(() => {
+    saveInspection(currentInspection);
+  }, 500);
+}
+
+// ===== Move Photo =====
+async function movePhoto(idx, direction) {
+  const photos = currentInspection.photos;
+  const newIdx = idx + direction;
+  if (newIdx < 0 || newIdx >= photos.length) return;
+  [photos[idx], photos[newIdx]] = [photos[newIdx], photos[idx]];
+  await saveInspection(currentInspection);
+  renderDetail();
+}
+
+// ===== Delete Photo =====
+async function deletePhoto(idx) {
+  if (!confirm('Delete this photo?')) return;
+  currentInspection.photos.splice(idx, 1);
+  await saveInspection(currentInspection);
+  renderDetail();
+  showToast('Photo removed');
+}
+
+// ===== Fullscreen View =====
+function viewFullscreen(dataUrl) {
+  document.getElementById('fullscreenImg').src = dataUrl;
+  document.getElementById('fullscreenOverlay').classList.add('active');
+}
+
+function closeFullscreen() {
+  document.getElementById('fullscreenOverlay').classList.remove('active');
+}
+
+// ===== Export Single =====
+async function exportInspection() {
+  if (!currentInspection) return;
+  const i = currentInspection;
+  let html = `
+    <html><head><meta charset="UTF-8"><title>${escHtml(i.property)} - Inspection Report</title>
+    <style>
+      body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+      h1 { font-size: 24px; margin-bottom: 4px; }
+      .meta { color: #666; margin-bottom: 20px; }
+      .photo { margin-bottom: 20px; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; page-break-inside: avoid; }
+      .photo img { width: 100%; max-height: 300px; object-fit: contain; background: #f5f5f5; }
+      .photo .num { background: #1e40af; color: white; padding: 6px 12px; font-size: 12px; }
+      .photo .comment { padding: 10px; font-size: 14px; }
+      .footer { text-align: center; color: #999; font-size: 12px; margin-top: 30px; padding-top: 10px; border-top: 1px solid #ddd; }
+    </style></head><body>
+    <h1>🏠 ${escHtml(i.property)}</h1>
+    <div class="meta">${i.tenant ? escHtml(i.tenant) + ' · ' : ''}${fmtDate(i.created)}<br>${(i.photos || []).length} photos</div>
+    ${(i.photos || []).map((p, idx) => `
+      <div class="photo">
+        <div class="num">Photo ${idx+1}</div>
+        <img src="${p.dataUrl}" />
+        <div class="comment">${p.comment ? escHtml(p.comment) : '<em style="color:#999">No comment</em>'}</div>
+      </div>
+    `).join('')}
+    <div class="footer">Generated by Flat Inspection App · ${new Date().toLocaleString()}</div>
+    </body></html>
+  `;
+  
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `inspection-${i.property.replace(/\s+/g, '-')}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Report downloaded!');
+}
+
+// ===== Export All =====
+async function exportAllInspections() {
+  const inspections = await getAllInspections();
+  inspections.sort((a, b) => new Date(b.created) - new Date(a.created));
+  
+  if (inspections.length === 0) { showToast('No inspections to export'); return; }
+  
+  const zip = inspections.map(i => ({
+    property: i.property,
+    date: fmtDate(i.created),
+    photos: i.photos.length,
+    tenant: i.tenant
+  }));
+  
+  let csv = 'Property,Tenant,Date,Photos\n';
+  zip.forEach(r => {
+    csv += `"${r.property}","${r.tenant}","${r.date}",${r.photos}\n`;
+  });
+  
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'all-inspections-summary.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Summary exported!');
+}
+
+// ===== Init =====
+async function init() {
+  await openDB();
+  renderList();
+}
+
+// Handle back button
+window.addEventListener('popstate', () => {
+  if (document.getElementById('screen-detail').classList.contains('active')) {
+    showScreen('list');
+  }
+});
+
+init();
+</script>
+</body>
+</html>
